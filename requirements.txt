@@ -1,0 +1,32 @@
+# Web Framework & ASGI Server
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+python-multipart==0.0.20
+
+# Validation & Configuration
+pydantic==2.10.3
+pydantic-settings==2.6.1
+
+# Database & ORM
+sqlalchemy==2.0.36
+asyncpg==0.30.0
+alembic==1.14.0
+
+# Cache & Message Broker
+redis==5.2.1
+celery==5.4.0
+
+# ML & HTTP Client (Worker)
+faster-whisper==1.0.3
+httpx==0.28.1
+
+# Linting & Formatting (dev)
+ruff==0.8.4
+
+# Testing
+pytest==8.3.4
+pytest-asyncio==0.25.0
+
+# S3 / Object Storage
+aioboto3==13.1.1
+
