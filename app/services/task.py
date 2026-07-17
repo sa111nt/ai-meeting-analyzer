@@ -7,6 +7,8 @@ from app.models.task import Task
 from app.repositories.task import TaskRepository
 from app.schemas.task import TaskStatusEnum
 
+from worker.tasks import process_audio_task
+
 
 class TaskService:
     def __init__(self, repository: TaskRepository):
@@ -25,8 +27,8 @@ class TaskService:
 
         created_task = await self.repository.create(task)
 
-        # TODO: Push the task to Celery queue
-        # process_audio_task.delay(str(task_id), safe_filename)
+        # Push the task to Celery queue
+        process_audio_task.delay(str(task_id), safe_filename)
 
         return created_task
 
