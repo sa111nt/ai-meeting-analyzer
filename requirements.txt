@@ -19,6 +19,7 @@ celery==5.4.0
 # ML & HTTP Client (Worker)
 faster-whisper==1.0.3
 httpx==0.28.1
+requests==2.32.3
 
 # Linting & Formatting (dev)
 ruff==0.8.4

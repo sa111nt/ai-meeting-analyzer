@@ -78,6 +78,12 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASS:-guest}@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - S3_ENDPOINT_URL=http://minio:9000
     depends_on:
       db:
         condition: service_healthy
@@ -96,6 +102,14 @@ services:
     restart: always
     env_file:
       - .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASS:-guest}@rabbitmq:5672//
+      - CELERY_RESULT_BACKEND=redis://redis:6379/1
+      - S3_ENDPOINT_URL=http://minio:9000
+      - LLM_API_URL=http://vllm:8000/v1/chat/completions
+      - LLM_MODEL_NAME=meta-llama/Meta-Llama-3-8B-Instruct
     depends_on:
       db:
         condition: service_healthy
@@ -108,22 +122,22 @@ services:
     volumes:
       - huggingface_cache:/root/.cache/huggingface
 
-  # vllm:
-  #   image: vllm/vllm-openai:latest
-  #   container_name: analyzer_vllm
-  #   restart: always
-  #   ports:
-  #     - "8080:8000"
-  #   environment:
-  #     - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
-  #   command: --model meta-llama/Meta-Llama-3-8B-Instruct --dtype auto
-  #   deploy:
-  #     resources:
-  #       reservations:
-  #         devices:
-  #           - driver: nvidia
-  #             count: 1
-  #             capabilities: [gpu]
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: analyzer_vllm
+    restart: always
+    ports:
+      - "8080:8000"
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=${HF_TOKEN:-}
+    command: --model meta-llama/Meta-Llama-3-8B-Instruct --dtype auto --max-model-len 4096
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
 volumes:
   postgres_data:
