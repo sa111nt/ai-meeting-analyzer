@@ -9,6 +9,8 @@ from app.schemas.task import TaskStatusEnum
 
 from worker.tasks import process_audio_task
 
+from app.core.redis import get_redis_client
+
 
 class TaskService:
     def __init__(self, repository: TaskRepository):
@@ -26,6 +28,10 @@ class TaskService:
         )
 
         created_task = await self.repository.create(task)
+
+        # Cache initial status in Redis (TTL 24 hours)
+        redis = get_redis_client()
+        await redis.setex(f"task:{task_id}:status", 86400, TaskStatusEnum.PENDING.value)
 
         # Push the task to Celery queue
         process_audio_task.delay(str(task_id), safe_filename)
