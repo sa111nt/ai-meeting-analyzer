@@ -15,5 +15,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 COPY worker/ worker/
 
-# Command to run celery worker
-CMD ["celery", "-A", "worker.main.celery_app", "worker", "--loglevel=info", "--pool=threads", "--concurrency=4"]
+CMD ["celery", "-A", "worker.main.celery_app", "worker", "--loglevel=info", "--pool=threads", "--concurrency=1"]

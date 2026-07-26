@@ -30,12 +30,13 @@ class S3Client:
             async with self.get_client() as client:
                 try:
                     await client.head_bucket(Bucket=self.bucket)
-                except Exception as e:
+                except Exception:
                     logger.info(f"Creating bucket {self.bucket}...")
                     await client.create_bucket(Bucket=self.bucket)
                     logger.info(f"Bucket {self.bucket} created successfully.")
         except Exception as e:
             logger.error(f"Error ensuring bucket exists: {e}")
+            raise
 
     async def upload_file(self, file_obj, object_name: str) -> str:
         async with self.get_client() as client:

@@ -2,15 +2,15 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.api.routers import api_router
 from app.config import settings
 from app.core.database import engine
-
+from app.core.redis import close_redis_pool, get_redis_pool
 from app.core.s3 import s3_client
-from app.core.redis import get_redis_pool, close_redis_pool
 
 logging.basicConfig(
     level=logging.DEBUG if settings.debug else logging.INFO,
@@ -65,6 +65,24 @@ app.add_middleware(
 )
 async def health_check() -> dict[str, str]:
     logger.debug("Health check endpoint called")
+    try:
+        # Ping DB
+        async with engine.begin() as conn:
+            await conn.execute(text("SELECT 1"))
+
+        # Ping Redis
+        from app.core.redis import get_redis_client
+
+        redis = get_redis_client()
+        await redis.ping()
+
+    except Exception as e:
+        logger.error(f"Health check failed: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Infrastructure dependency unavailable",
+        )
+
     return {
         "status": "ok",
         "service": settings.app_title,

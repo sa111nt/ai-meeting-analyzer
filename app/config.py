@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     # --- Celery / RabbitMQ ---
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"
+    celery_result_backend: str = "redis://localhost:6379/1"
 
     # --- S3 / MinIO ---
     s3_endpoint_url: str = "http://localhost:9000"
@@ -35,6 +36,7 @@ class Settings(BaseSettings):
     # --- LLM ---
     llm_api_url: str = "http://localhost:11434/api/generate"
     llm_model_name: str = "llama3"
+    hf_token: str | None = None
 
 
 # Singleton instance
