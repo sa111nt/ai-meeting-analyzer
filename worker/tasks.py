@@ -63,11 +63,12 @@ async def _process_audio_async(task_id_str: str, s3_filename: str):
         async with AsyncSessionLocal() as session:
             repo = TaskRepository(session)
             task = await repo.get_by_id(task_id)
-            task.result_summary = llm_result.get("summary", "")
-            task.result_action_items = llm_result.get("action_items", [])
-            task.status = TaskStatusEnum.SUCCESS.value
-            await repo.update(task)
-            await session.commit()
+            if task:
+                task.result_summary = llm_result.get("summary", "")
+                task.result_action_items = llm_result.get("action_items", [])
+                task.status = TaskStatusEnum.SUCCESS.value
+                await repo.update(task)
+                await session.commit()
 
             try:
                 redis = get_redis_client()
@@ -134,4 +135,4 @@ def process_audio_task(self, task_id: str, s3_filename: str) -> dict:
             asyncio.run(_mark_task_failed(task_id, str(exc)))
             raise
         logger.warning(f"Task {task_id} failed, retrying in 60s: {exc}")
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc

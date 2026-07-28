@@ -27,12 +27,14 @@ class TaskService:
 
         try:
             await s3_client.upload_file(file.file, safe_filename)
-        except Exception:
+        except Exception as e:
             created_task.status = TaskStatusEnum.FAILED.value
             created_task.error_message = "Failed to upload file to S3."
             await self.repository.update(created_task)
             await self.repository.session.commit()
-            raise HTTPException(status_code=500, detail="Storage service unavailable.")
+            raise HTTPException(
+                status_code=500, detail="Storage service unavailable."
+            ) from e
 
         # Cache initial status in Redis (Best-effort)
         try:

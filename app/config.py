@@ -12,10 +12,10 @@ class Settings(BaseSettings):
     debug: bool = False
 
     # --- Database ---
-    database_url: str
+    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/analyzer"
 
     # --- Redis ---
-    redis_url: str
+    redis_url: str = "redis://localhost:6379/0"
 
     # --- Celery / RabbitMQ ---
     celery_broker_url: str = "amqp://guest:guest@localhost:5672//"

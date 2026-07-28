@@ -22,7 +22,7 @@ async def upload_audio(
     task_service: TaskService = Depends(get_task_service),
 ):
     """Upload an audio file (mp3, wav, m4a)."""
-    if not file.content_type.startswith("audio/"):
+    if not file.content_type or not file.content_type.startswith("audio/"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="File must be an audio format.",

@@ -81,7 +81,7 @@ async def health_check() -> dict[str, str]:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Infrastructure dependency unavailable",
-        )
+        ) from e
 
     return {
         "status": "ok",
