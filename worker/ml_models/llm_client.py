@@ -4,6 +4,7 @@ import logging
 import httpx
 
 from app.config import settings
+from app.schemas.llm import MeetingAnalysis
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +51,12 @@ class LLMAnalyzer:
 
                 if "choices" in data:
                     raw_result = data["choices"][0]["message"]["content"]
-                elif "response" in data:
-                    # Fallback for old Ollama /api/generate just in case
-                    raw_result = data["response"]
                 else:
                     raise ValueError(f"Unknown LLM API response format: {data}")
 
                 result = json.loads(raw_result)
-                return result
+                validated_result = MeetingAnalysis.model_validate(result)
+                return validated_result.model_dump()
 
         except Exception as e:
             logger.error(f"LLM analysis failed: {e}")
