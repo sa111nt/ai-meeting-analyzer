@@ -1,4 +1,6 @@
+import re
 import uuid
+from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
 
@@ -17,7 +19,9 @@ class TaskService:
     async def create_task(self, file: UploadFile) -> Task:
         task_id = uuid.uuid4()
 
-        safe_filename = f"{task_id}_{file.filename}"
+        raw_filename = Path(file.filename or "audio.mp3").name
+        clean_filename = re.sub(r"[^a-zA-Z0-9_\-\.]", "_", raw_filename)
+        safe_filename = f"{task_id}_{clean_filename}"
 
         task = Task(
             id=task_id, filename=safe_filename, status=TaskStatusEnum.PENDING.value

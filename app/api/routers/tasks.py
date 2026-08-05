@@ -1,14 +1,19 @@
 import uuid
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
-from app.api.dependencies import get_task_service
+from app.api.dependencies import RateLimiter, get_task_service
 from app.core.redis import get_redis_client
 from app.schemas.task import TaskResponse
 from app.services.task import TaskService
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
+
+ALLOWED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".flac"}
+MAX_FILE_SIZE_MB = 50
+MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 
 
 @router.post(
@@ -16,20 +21,30 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
     response_model=TaskResponse,
     status_code=status.HTTP_202_ACCEPTED,
     summary="Upload audio file for asynchronous analysis",
+    dependencies=[Depends(RateLimiter(requests=5, window_seconds=60))],
 )
 async def upload_audio(
     file: Annotated[UploadFile, File(...)],
     task_service: TaskService = Depends(get_task_service),
 ):
-    """Upload an audio file (mp3, wav, m4a)."""
-    if not file.content_type or not file.content_type.startswith("audio/"):
+    """Upload an audio file (mp3, wav, m4a, ogg, flac)."""
+    file_ext = Path(file.filename or "").suffix.lower()
+
+    if (
+        not file.content_type
+        or not file.content_type.startswith("audio/")
+        or file_ext not in ALLOWED_EXTENSIONS
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File must be an audio format.",
+            detail=f"Invalid file format. Allowed extensions: {', '.join(sorted(ALLOWED_EXTENSIONS))}.",
         )
 
-    MAX_FILE_SIZE_MB = 50
-    if file.size is not None and file.size > MAX_FILE_SIZE_MB * 1024 * 1024:
+    file.file.seek(0, 2)
+    real_size = file.file.tell()
+    file.file.seek(0)
+
+    if real_size > MAX_FILE_SIZE_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"File size exceeds maximum allowed limit of {MAX_FILE_SIZE_MB}MB.",
