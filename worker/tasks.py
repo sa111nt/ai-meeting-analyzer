@@ -16,6 +16,9 @@ from worker.ml_models.whisper_model import transcriber
 
 logger = logging.getLogger(__name__)
 
+STATUS_TTL_PROCESSING = 600  # 10 minutes
+STATUS_TTL_TERMINAL = 7200  # 2 hours
+
 
 async def _process_audio_async(task_id_str: str, s3_filename: str):
     task_id = UUID(task_id_str)
@@ -27,6 +30,12 @@ async def _process_audio_async(task_id_str: str, s3_filename: str):
             logger.error(f"Task {task_id} not found in DB.")
             return
 
+        if task.status == TaskStatusEnum.SUCCESS.value:
+            logger.info(
+                f"Task {task_id} already completed successfully. Skipping re-processing."
+            )
+            return
+
         task.status = TaskStatusEnum.PROCESSING.value
         await repo.update(task)
         await session.commit()
@@ -34,7 +43,9 @@ async def _process_audio_async(task_id_str: str, s3_filename: str):
         try:
             redis = get_redis_client()
             await redis.setex(
-                f"task:{task_id}:status", 86400, TaskStatusEnum.PROCESSING.value
+                f"task:{task_id}:status",
+                STATUS_TTL_PROCESSING,
+                TaskStatusEnum.PROCESSING.value,
             )
         except Exception as e:
             logger.warning(
@@ -73,7 +84,9 @@ async def _process_audio_async(task_id_str: str, s3_filename: str):
             try:
                 redis = get_redis_client()
                 await redis.setex(
-                    f"task:{task_id}:status", 86400, TaskStatusEnum.SUCCESS.value
+                    f"task:{task_id}:status",
+                    STATUS_TTL_TERMINAL,
+                    TaskStatusEnum.SUCCESS.value,
                 )
             except Exception as e:
                 logger.warning(
@@ -96,7 +109,9 @@ async def _process_audio_async(task_id_str: str, s3_filename: str):
             os.remove(temp_path)
 
 
-async def _mark_task_failed(task_id_str: str, error_msg: str):
+async def _mark_task_failed(
+    task_id_str: str, error_msg: str, s3_filename: str | None = None
+):
     task_id = UUID(task_id_str)
     async with AsyncSessionLocal() as session:
         repo = TaskRepository(session)
@@ -110,12 +125,22 @@ async def _mark_task_failed(task_id_str: str, error_msg: str):
             try:
                 redis = get_redis_client()
                 await redis.setex(
-                    f"task:{task_id}:status", 86400, TaskStatusEnum.FAILED.value
+                    f"task:{task_id}:status",
+                    STATUS_TTL_TERMINAL,
+                    TaskStatusEnum.FAILED.value,
                 )
             except Exception as e:
                 logger.warning(
                     f"Failed to set FAILED status in Redis for {task_id}: {e}"
                 )
+
+    if s3_filename:
+        try:
+            async with s3_client.get_client() as client:
+                await client.delete_object(Bucket=s3_client.bucket, Key=s3_filename)
+            logger.info(f"Cleaned up S3 file {s3_filename} on permanent failure.")
+        except Exception as e:
+            logger.warning(f"Failed to clean up S3 file {s3_filename} on failure: {e}")
 
 
 @shared_task(
@@ -132,7 +157,7 @@ def process_audio_task(self, task_id: str, s3_filename: str) -> dict:
             logger.error(
                 f"Task {task_id} failed permanently after {self.max_retries} retries."
             )
-            asyncio.run(_mark_task_failed(task_id, str(exc)))
+            asyncio.run(_mark_task_failed(task_id, str(exc), s3_filename))
             raise
         logger.warning(f"Task {task_id} failed, retrying in 60s: {exc}")
         raise self.retry(exc=exc) from exc
